@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="gl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Futbolas · Clasificación</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Racing+Sans+One&family=Barlow+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--panel:#f7efe0;--ink:#2b1d12;--ink2:#6e5b45;--line:rgba(43,29,18,.14);--chip:rgba(43,29,18,.06);--brass:#c8902f;--red:#cf2f2b;--felt:#2f7d43;
+  --ui:'Barlow Condensed','Arial Narrow','Roboto Condensed',system-ui,sans-serif}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--panel);color:var(--ink);font-family:var(--ui);display:flex;flex-direction:column;overflow:hidden}
+header{padding:12px 14px 8px;background:var(--felt);color:#fff4e4;display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+h1{font-family:'Racing Sans One',Impact,var(--ui);font-weight:400;font-size:26px;margin:0;letter-spacing:.5px;text-shadow:2px 2px 0 rgba(0,0,0,.25)}
+header small{font-size:14px;opacity:.85;white-space:nowrap}
+.sub{padding:8px 14px 0;font-size:15px;color:var(--ink2)}
+.tabs{display:flex;gap:6px;padding:8px 14px}
+.tabs button{flex:1;border:2px solid var(--line);background:var(--chip);border-radius:10px;padding:7px 4px;font:inherit;font-weight:700;font-size:16px;color:var(--ink);cursor:pointer}
+.tabs button.on{background:var(--ink);color:var(--panel);border-color:var(--ink)}
+main{flex:1;overflow:auto;padding:0 14px 8px}
+ol{list-style:none;margin:0;padding:0}
+li{display:flex;align-items:center;gap:10px;padding:8px 2px;border-bottom:1px solid var(--line);font-size:18px}
+.pos{flex:none;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;background:var(--chip);font-weight:700;font-size:15px}
+li:nth-child(1) .pos{background:#e0aa48}li:nth-child(2) .pos{background:#c9ced6}li:nth-child(3) .pos{background:#c8875a;color:#fff}
+.nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
+.gl_{font-size:14px;color:var(--ink2);white-space:nowrap}
+.pt{font-family:'Racing Sans One',Impact,var(--ui);font-size:20px;min-width:34px;text-align:right}
+.msg{padding:18px 4px;text-align:center;color:var(--ink2);font-size:17px;line-height:1.35}
+footer{padding:8px 14px 12px;border-top:1px solid var(--line)}
+footer a{display:block;text-align:center;background:var(--red);color:#fff4e4;text-decoration:none;border-radius:12px;padding:10px;font-family:'Racing Sans One',Impact,var(--ui);font-size:20px;box-shadow:0 3px 0 #8a1b17}
+</style>
+</head>
+<body>
+<header><h1>FUTBOLAS</h1><small id="title"></small></header>
+<div class="sub" id="today"></div>
+<div class="tabs" id="tabs"></div>
+<main id="list"><p class="msg">…</p></main>
+<footer><a id="play" href="./?reto=1" target="_top"></a></footer>
+<script>
+(()=>{
+'use strict';
+const SUPABASE_URL='https://pmvbllviitutbnoqpnrs.supabase.co';
+const SUPABASE_ANON_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InBtdmJsbHZpaXR1dGJub3FwbnJzIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODk4MTE3NTAsImV4cCI6MjEwNTM4Nzc1MH0.5WMnLv9oY3PXXLjCrxukt6qu2xkNwOvrkbcxYqUrdgo';
+const T={
+ gl:{title:'Reto do día',today:'Hoxe: {d}',hoxe:'Hoxe',semana:'Semana',sempre:'Sempre',empty:'Aínda ninguén xogou o reto. Estrea ti a clasificación!',err:'Non se puido cargar a clasificación. Proba de novo nun momento.',play:'Xogar o reto de hoxe',goals:'{a}–{b}'},
+ es:{title:'Reto del día',today:'Hoy: {d}',hoxe:'Hoy',semana:'Semana',sempre:'Siempre',empty:'Todavía no ha jugado nadie al reto. ¡Estrena tú la clasificación!',err:'No se pudo cargar la clasificación. Prueba de nuevo en un momento.',play:'Jugar el reto de hoy',goals:'{a}–{b}'},
+ ca:{title:'Repte del dia',today:'Avui: {d}',hoxe:'Avui',semana:'Setmana',sempre:'Sempre',empty:'Encara no ha jugat ningú al repte. Estrena tu la classificació!',err:'No s\'ha pogut carregar la classificació. Torna-ho a provar d\'aquí a una estona.',play:'Jugar el repte d\'avui',goals:'{a}–{b}'},
+ eu:{title:'Eguneko erronka',today:'Gaur: {d}',hoxe:'Gaur',semana:'Astea',sempre:'Beti',empty:'Oraindik inork ez du erronka jokatu. Estreinatu zuk sailkapena!',err:'Ezin izan da sailkapena kargatu. Saiatu berriro geroxeago.',play:'Gaurko erronka jokatu',goals:'{a}–{b}'}
+};
+const q=new URLSearchParams(location.search);
+const lang=T[q.get('lang')]?q.get('lang'):'gl';
+const n=Math.max(1,Math.min(100,parseInt(q.get('n')||'10',10)||10));
+const views=['hoxe','semana','sempre'];
+let view=views.includes(q.get('p'))?q.get('p'):'hoxe';
+const t=k=>T[lang][k];
+document.documentElement.lang=lang;
+const madridDay=(d=new Date())=>new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Madrid',year:'numeric',month:'2-digit',day:'2-digit'}).format(d);
+function weekStart(day){const d=new Date(day+'T12:00:00Z');d.setUTCDate(d.getUTCDate()-((d.getUTCDay()+6)%7));return d.toISOString().slice(0,10)}
+const day=madridDay();
+document.getElementById('title').textContent=t('title');
+const MES={gl:['xaneiro','febreiro','marzo','abril','maio','xuño','xullo','agosto','setembro','outubro','novembro','decembro'],
+ es:['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'],
+ ca:['de gener','de febrer','de març','d\'abril','de maig','de juny','de juliol','d\'agost','de setembre','d\'octubre','de novembre','de desembre'],
+ eu:['urtarrilaren','otsailaren','martxoaren','apirilaren','maiatzaren','ekainaren','uztailaren','abuztuaren','irailaren','urriaren','azaroaren','abenduaren']};
+{const [y,m,dd]=day.split('-').map(Number),mo=MES[lang][m-1];
+ document.getElementById('today').textContent=t('today').replace('{d}',lang==='eu'?`${mo} ${dd}a`:lang==='ca'?`${dd} ${mo}`:`${dd} de ${mo}`);}
+const play=document.getElementById('play');play.textContent=t('play');
+play.href='./?reto=1&lang='+lang;
+const tabs=document.getElementById('tabs');
+function drawTabs(){tabs.innerHTML='';for(const v of views){const b=document.createElement('button');b.textContent=t(v);b.className=v===view?'on':'';b.onclick=()=>{view=v;drawTabs();load()};tabs.appendChild(b)}}
+const list=document.getElementById('list');
+function msg(k){list.innerHTML='';const p=document.createElement('p');p.className='msg';p.textContent=t(k);list.appendChild(p)}
+async function load(){
+  list.innerHTML='<p class="msg">…</p>';
+  let qs='select=nome,puntos,gf,gc,dispositivo&order=puntos.desc,creado.asc&limit=500';
+  if(view==='hoxe')qs+='&dia=eq.'+day;else if(view==='semana')qs+='&dia=gte.'+weekStart(day);
+  try{
+    const r=await fetch(SUPABASE_URL+'/rest/v1/futbolas_reto?'+qs,{headers:{apikey:SUPABASE_ANON_KEY,Authorization:'Bearer '+SUPABASE_ANON_KEY}});
+    if(!r.ok)throw new Error(r.status);
+    const rows=await r.json(),seen=new Set(),out=[];
+    for(const x of rows){if(seen.has(x.dispositivo))continue;seen.add(x.dispositivo);out.push(x);if(out.length>=n)break}
+    if(!out.length)return msg('empty');
+    const ol=document.createElement('ol');
+    out.forEach((x,i)=>{const li=document.createElement('li');
+      const pos=document.createElement('span');pos.className='pos';pos.textContent=i+1;
+      const nm=document.createElement('span');nm.className='nm';nm.textContent=x.nome;
+      const g=document.createElement('span');g.className='gl_';g.textContent=t('goals').replace('{a}',x.gf).replace('{b}',x.gc);
+      const pt=document.createElement('span');pt.className='pt';pt.textContent=x.puntos;
+      li.append(pos,nm,g,pt);ol.appendChild(li)});
+    list.innerHTML='';list.appendChild(ol);
+  }catch(e){msg('err')}
+}
+drawTabs();load();
+})();
+</script>
+</body>
+</html>
